@@ -1,0 +1,36 @@
+SCRIPT=$(readlink /etc/init.d/zapret)
+if [ -n "$SCRIPT" ]; then
+ EXEDIR=$(dirname "$SCRIPT")
+ ZAPRET_BASE=$(readlink -f "$EXEDIR/../..")
+else
+ ZAPRET_BASE=/opt/zapret
+fi
+
+. "$ZAPRET_BASE/init.d/openwrt/functions"
+
+# Удаляем все старые NFQUEUE правила zapret перед применением новых
+for CHAIN in PREROUTING INPUT FORWARD OUTPUT POSTROUTING; do
+    while iptables -t mangle -L $CHAIN -n 2>/dev/null | grep -q "NFQUEUE num 200"; do
+        RULENUM=$(iptables -t mangle -L $CHAIN -n --line-numbers 2>/dev/null | \
+            grep "NFQUEUE num 200" | head -1 | awk '{print $1}')
+        [ -n "$RULENUM" ] || break
+        iptables -t mangle -D $CHAIN $RULENUM 2>/dev/null || break
+    done
+done
+
+zapret_apply_firewall
+
+# Восстанавливаем Discord RTC правило в openclash цепочке в фоне
+# OpenClash пересоздаёт цепочку через openclash.include — ждём до 30 сек
+(
+    i=0
+    while [ $i -lt 30 ]; do
+        sleep 1
+        i=$((i+1))
+        iptables -t mangle -L openclash -n >/dev/null 2>&1 || continue
+        iptables -t mangle -L openclash -n | grep -q "19294:19344,50000:50100" && break
+        iptables -t mangle -I openclash 1 \
+            -p udp -m multiport --dports 19294:19344,50000:50100 -j RETURN 2>/dev/null && \
+            logger -t zapret "Discord RTC rule restored (attempt $i)" && break
+    done
+) &

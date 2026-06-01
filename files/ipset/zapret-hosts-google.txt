@@ -1,0 +1,15 @@
+youtube.com
+googlevideo.com
+ytimg.com
+ggpht.com
+googleapis.com
+gstatic.com
+google.com
+googleusercontent.com
+googlevideo.com
+ytimg.com
+youtube-nocookie.com
+youtu.be
+google.ru
+googleanalytics.com
+accounts.google.com
